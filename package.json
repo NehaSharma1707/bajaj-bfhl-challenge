@@ -1,0 +1,10 @@
+{
+  "name": "bfhl-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BFHL Full Stack Engineering Challenge - Round 1",
+  "scripts": {
+    "start": "echo \"Run backend: npm start in backend folder\""
+  }
+}
+

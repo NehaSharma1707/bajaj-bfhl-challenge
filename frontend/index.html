@@ -1,0 +1,300 @@
+ <!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BFHL Challenge</title>
+    <style>
+      :root{
+        --bg:#0b1220;
+        --card:#111a2e;
+        --text:#e7eefc;
+        --muted:#9bb0d0;
+        --accent:#6ea8fe;
+        --danger:#ff6b6b;
+        --ok:#2ed573;
+        --border:rgba(255,255,255,.10);
+      }
+      *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;}
+      body{margin:0;background:linear-gradient(180deg,#0b1220 0%, #070b14 100%);color:var(--text);}
+      .wrap{max-width:1100px;margin:0 auto;padding:28px 16px;}
+      header{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px;}
+      h1{font-size:20px;margin:0;letter-spacing:.2px;}
+      .sub{color:var(--muted);margin-top:6px;font-size:13px;}
+
+      .panel{background:rgba(17,26,46,.75);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px;}
+      .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;}
+      @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+      textarea{width:100%;min-height:150px;resize:vertical;background:#0c1426;border:1px solid var(--border);border-radius:12px;color:var(--text);padding:12px;outline:none;}
+      textarea:focus{border-color:rgba(110,168,254,.6);}
+
+      .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;}
+      button{background:var(--accent);border:none;color:#081126;padding:10px 14px;border-radius:12px;font-weight:700;cursor:pointer;}
+      button:disabled{opacity:.7;cursor:not-allowed;}
+      .small{color:var(--muted);font-size:12px;line-height:1.4;}
+
+      .error{display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.35);color:#ffd1d1;}
+      .okbox{display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(46,213,115,.12);border:1px solid rgba(46,213,115,.35);color:#c9f6dd;}
+
+      .meta{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 0;}
+      .pill{padding:8px 10px;border-radius:999px;border:1px solid var(--border);background:#0c1426;color:var(--muted);font-size:12px;}
+
+      .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;}
+      @media (max-width:900px){.cards{grid-template-columns:1fr;}}
+      .card{background:#0c1426;border:1px solid var(--border);border-radius:14px;padding:14px;}
+      .card h3{margin:0 0 6px;font-size:14px;}
+      .tag{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);font-size:12px;color:var(--muted);}
+      .tag.ok{border-color:rgba(46,213,115,.4);color:#bff3d7;}
+      .tag.bad{border-color:rgba(255,107,107,.4);color:#ffd1d1;}
+
+      pre{white-space:pre-wrap;word-break:break-word;background:#050a14;border:1px solid var(--border);padding:12px;border-radius:14px;color:#cfe0ff;}
+
+      .tree{margin-top:10px;}
+      .node{margin-left:14px;position:relative;}
+      .node .label{display:inline-block;background:rgba(110,168,254,.12);border:1px solid rgba(110,168,254,.35);padding:6px 10px;border-radius:12px;font-size:12px;}
+      .edge{color:var(--muted);margin:0 10px;}
+      .muted{color:var(--muted);}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>BFHL (Chitkara) — Tree Insights</h1>
+          <div class="sub">Paste edges like <b>A->B</b> (one per line). API returns trees/cycles/invalid entries.</div>
+        </div>
+        <div class="small" style="max-width:420px;text-align:right">
+          <div>Set API base URL:</div>
+          <div class="row" style="justify-content:flex-end">
+value="http://localhost:3001"
+          </div>
+          <div class="small" style="margin-top:6px;">(Used as: <code>${apiBase}/bfhl</code>)</div>
+        </div>
+      </header>
+
+      <div class="grid">
+        <div class="panel">
+          <label class="small" for="data">Input data</label>
+          <textarea id="data" placeholder="A->B\nA->C\nB->D\nX->Y\n..."></textarea>
+          <div class="row">
+            <button id="submitBtn">Submit</button>
+            <span class="small">Valid format: single uppercase letter -> single uppercase letter (e.g., A->B)</span>
+          </div>
+          <div id="errorBox" class="error"></div>
+          <div id="okBox" class="okbox"></div>
+
+          <div id="rawBox" style="margin-top:12px;display:none;">
+            <div class="small muted">Raw JSON:</div>
+            <pre id="raw"></pre>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="small muted">Response preview</div>
+          <div id="summary" class="meta"></div>
+          <div id="userMeta" class="meta"></div>
+
+          <div class="cards" id="hierarchies"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const apiBaseInput = document.getElementById('apiBase');
+      const submitBtn = document.getElementById('submitBtn');
+      const dataEl = document.getElementById('data');
+      const errorBox = document.getElementById('errorBox');
+      const okBox = document.getElementById('okBox');
+      const hierarchiesEl = document.getElementById('hierarchies');
+      const summaryEl = document.getElementById('summary');
+      const userMetaEl = document.getElementById('userMeta');
+      const rawBox = document.getElementById('rawBox');
+      const rawEl = document.getElementById('raw');
+
+      function parseInput() {
+        const text = dataEl.value || '';
+        return text
+          .split(/\r?\n|,/) // allow commas too
+          .map(s => s.trim())
+          .filter(Boolean);
+      }
+
+      function el(tag, attrs = {}, children = []) {
+        const node = document.createElement(tag);
+        for (const [k,v] of Object.entries(attrs)) {
+          if (k === 'class') node.className = v;
+          else if (k === 'text') node.textContent = v;
+          else node.setAttribute(k, v);
+        }
+        for (const c of children) node.appendChild(c);
+        return node;
+      }
+
+      function renderTree(treeObj) {
+        // treeObj is nested like {A:{B:{}}}
+        const rootKeys = Object.keys(treeObj || {});
+        if (!rootKeys.length) return el('div', {class:'muted', text:'Cycle detected (empty tree).'});
+
+        function renderNode(nodeMap) {
+          const keys = Object.keys(nodeMap || {});
+          const container = el('div');
+          for (const k of keys) {
+            const child = nodeMap[k] || {};
+            const row = el('div', {class:'node'});
+            row.appendChild(el('span', {class:'label', text:k}));
+            const childrenKeys = Object.keys(child);
+            if (childrenKeys.length) {
+              row.appendChild(el('div', {class:'tree'}, [renderChildren(child)]));
+            }
+            container.appendChild(row);
+          }
+          return container;
+        }
+
+        function renderChildren(childMap) {
+          const keys = Object.keys(childMap || {});
+          const wrap = el('div');
+          for (const k of keys) {
+            const leaf = childMap[k] || {};
+            const line = el('div', {class:'node'});
+            line.appendChild(el('span', {class:'label', text:k}));
+            const grand = Object.keys(leaf);
+            if (grand.length) line.appendChild(renderChildren(leaf));
+            wrap.appendChild(line);
+          }
+          return wrap;
+        }
+
+        // Since our hierarchy returns { root: {...} } shape inside tree, render from that map directly.
+        // We'll render all top-level nodes under that single root.
+        // But response spec for non-cyclic trees includes tree under root key, so render root->...
+        return el('div', {}, [renderNode(treeObj)]);
+      }
+
+      function setMeta(pairs, container) {
+        container.innerHTML = '';
+        for (const [k,v] of pairs) {
+          const pill = el('div', {class:'pill', text:`${k}: ${v}`});
+          container.appendChild(pill);
+        }
+      }
+
+      function renderHierarchies(hierarchies, invalid_entries, duplicate_edges) {
+        hierarchiesEl.innerHTML = '';
+
+        const issues = el('div', {class:'card', style:'grid-column:1/-1'});
+        const issuesTitle = el('h3', {text:'Validation / Edge issues'});
+        issues.appendChild(issuesTitle);
+
+        const inv = el('div', {class:'small', text: `Invalid entries: ${invalid_entries?.length ?? 0}`});
+        issues.appendChild(inv);
+        if (invalid_entries?.length) issues.appendChild(el('pre', {id:'invalidPre'} , [ ]));
+        if (invalid_entries?.length) {
+          const pre = document.createElement('pre');
+          pre.textContent = invalid_entries;
+          issues.appendChild(pre);
+        }
+
+        const dup = el('div', {class:'small', text: `Duplicate edges: ${duplicate_edges?.length ?? 0}`});
+        issues.appendChild(dup);
+        if (duplicate_edges?.length) {
+          const pre2 = document.createElement('pre');
+          pre2.textContent = duplicate_edges;
+          issues.appendChild(pre2);
+        }
+
+        hierarchiesEl.appendChild(issues);
+
+        for (const h of (hierarchies || [])) {
+          const card = el('div', {class:'card'});
+          const top = el('div', {style:'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;'});
+          const title = el('h3');
+          title.textContent = `Root: ${h.root}`;
+
+          const tag = el('div', {class:'tag'});
+          if (h.has_cycle) {
+            tag.classList.add('bad');
+            tag.textContent = 'Cycle';
+          } else {
+            tag.classList.add('ok');
+            tag.textContent = `Depth: ${h.depth}`;
+          }
+
+          top.appendChild(title);
+          top.appendChild(tag);
+          card.appendChild(top);
+
+          const treeDiv = el('div', {class:'tree'});
+          if (h.has_cycle) {
+            treeDiv.appendChild(el('div', {class:'muted', text:'tree: {}'}));
+          } else {
+            // tree object already nested starting from root key
+            treeDiv.appendChild(renderTree(h.tree || {}));
+          }
+          card.appendChild(treeDiv);
+
+          hierarchiesEl.appendChild(card);
+        }
+      }
+
+      submitBtn.addEventListener('click', async () => {
+        errorBox.style.display='none';
+        okBox.style.display='none';
+        rawBox.style.display='none';
+
+        const data = parseInput();
+        const payload = { data };
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+
+        try {
+          const apiBase = (apiBaseInput.value || '').replace(/\/$/, '');
+          const res = await fetch(`${apiBase}/bfhl`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const json = await res.json();
+          rawEl.textContent = JSON.stringify(json, null, 2);
+          rawBox.style.display='block';
+
+          if (!res.ok) {
+            errorBox.textContent = json?.error || `Request failed with status ${res.status}`;
+            errorBox.style.display='block';
+            return;
+          }
+
+          okBox.textContent = 'Response received';
+          okBox.style.display='block';
+
+          setMeta([
+            ['total_trees', json?.summary?.total_trees ?? 0],
+            ['total_cycles', json?.summary?.total_cycles ?? 0],
+            ['largest_tree_root', json?.summary?.largest_tree_root ?? '-']
+          ], summaryEl);
+
+          setMeta([
+            ['user_id', json?.user_id ?? '-'],
+            ['email_id', json?.email_id ?? '-'],
+            ['college_roll_number', json?.college_roll_number ?? '-']
+          ], userMetaEl);
+
+          renderHierarchies(json?.hierarchies || [], json?.invalid_entries || [], json?.duplicate_edges || []);
+        } catch (e) {
+          errorBox.textContent = 'API call failed. Check CORS, API URL, and server status.';
+          errorBox.style.display='block';
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit';
+        }
+      });
+
+      // seed with sample
+      dataEl.value = 'A->B\nA->C\nB->D\nC->E\nE->F\nX->Y\nY->Z\nZ->X\nP->Q\nQ->R\nG->H\nG->H\nG->I\nhello\n1->2\nA->';
+    </script>
+  </body>
+</html>
+
